@@ -1,7 +1,7 @@
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 from PIL import ImageFile
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 import boto3
@@ -18,12 +18,25 @@ S3_KEY_PREFIX = "private-datasets/webinar/"
 CACHE_DIR = "webinar-datasets"
 
 
+def _cache_roots() -> List[Path]:
+    roots = []
+    if os.getenv("WEBINAR_DATA_DIR"):
+        roots.append(Path(os.environ["WEBINAR_DATA_DIR"]))
+    # A Tensorleap server mounts the host's data dir into its pods at the same path,
+    # so data downloaded there on the host is visible to the dataset parse.
+    roots.append(Path("/home/ubuntu/tensorleap/data") / CACHE_DIR)
+    roots.append(Path(os.getenv("HOME")) / "Tensorleap_data_3" / CACHE_DIR)
+    return roots
+
+
 def _download(cloud_file_path: str, local_file_path: Optional[str] = None) -> Path:
     cloud_file_path = str(cloud_file_path)
-    # if local_file_path is not specified, cache under $HOME/Tensorleap_data_3/CACHE_DIR
     if local_file_path is None:
-        persistent_dir = Path(os.getenv("HOME"))
-        local_file_path = persistent_dir / "Tensorleap_data_3" / CACHE_DIR / cloud_file_path
+        roots = _cache_roots()
+        for root in roots:
+            if (root / cloud_file_path).exists():
+                return root / cloud_file_path
+        local_file_path = roots[-1] / cloud_file_path
     local_file_path = Path(local_file_path)
 
     # check if the file already exists at the specified local path
