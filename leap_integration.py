@@ -9,8 +9,10 @@ prediction_type1 = PredictionTypeHandler('flattened prediction', LABELS, channel
 @tensorleap_load_model([prediction_type1])
 def load_model():
     dir_path = os.path.dirname(os.path.abspath(__file__))
-    model_path = 'model/yolov7-webinar.h5'
-    model = tf.keras.models.load_model(os.path.join(dir_path, model_path))
+    model_path = 'model/yolov7-webinar.onnx'
+
+    import onnxruntime as ort
+    model = ort.InferenceSession(os.path.join(dir_path, model_path))
     return model
 
 @tensorleap_integration_test()
@@ -19,7 +21,7 @@ def check_custom_test(idx, subset):
     model = load_model()
     img = input_image(idx, subset)
     # model
-    y_pred = model([img])
+    y_pred = model.run(None, {model.get_inputs()[0].name: img})[0]
 
     # get loss and metrics
     if subset is None or subset.state != DataStateType.unlabeled:
